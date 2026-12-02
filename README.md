@@ -47,3 +47,20 @@ Unity Hub에서 Unity Personal을 사용한다면 첫 실행 시 계정에 로�
 이 장면은 약 20~30초 분량의 로컬 운전석 테스트입니다. **Tools → Midnight Road Rule No. 7 → Verify Tunnel Knock**으로 두드림의 발동 조건을 확인할 수 있습니다. 기존 주행 연습판은 **Open Tunnel Prototype**에서 열 수 있습니다.
 
 역할별 정보, 호스트 권한, 회차 구성과 다음 Unity 작업은 [개발 설계](docs/tunnel-prototype.md)에 정리했습니다.
+
+## Unity 첫 2인 완주판
+
+Editor에서 **Tools → Midnight Road Rule No. 7 → Open First Co-op Run**으로 새 씬을 엽니다. macOS 테스트 빌드는 `Builds/FirstCoopRun/MidnightRoad.app`에 둡니다.
+
+같은 Mac에서 두 역할을 서로 다른 창으로 시험하려면 앱을 두 개 실행하거나 앱과 Unity Editor Play를 함께 실행합니다.
+
+```sh
+open -n /Users/bagso-eun/Project/bbang/Builds/FirstCoopRun/MidnightRoad.app
+open -n /Users/bagso-eun/Project/bbang/Builds/FirstCoopRun/MidnightRoad.app
+```
+
+1. 한 화면은 **운전석 · 로컬 방 열기**, 다른 화면은 **조수석 · 같은 Mac에서 참가**를 고릅니다. 연결 후 각 화면의 가운데나 아래쪽을 클릭해 시야를 움직입니다. `Esc`로 마우스를 풀고 다른 창을 선택할 수 있습니다.
+2. 조수석은 대시보드의 종이 지도를 보고 `E`로 펼칩니다. 운전석은 `WASD`로 운전하며 마우스로 둘러보고, `F`로 전조등을 바꿉니다. 양쪽 모두 `V`가 정면 복귀입니다.
+3. 삼거리, 폐터널, 간이 부스, 검문소 순서로 진행합니다. 부스와 검문소에는 운전자가 `S`로 정차하고, 조수석이 창 쪽을 바라보며 `E`로 창문을 열거나 통행증을 제시합니다.
+
+다른 네트워크에서 플레이하려면 이 Unity 프로젝트에 Unity Cloud 프로젝트를 연결하고 그 상태로 macOS 앱을 다시 빌드합니다. 운전석은 **원격 방 열기**, 조수석은 받은 코드를 입력하고 **코드로 참가**를 고릅니다. [Unity Relay 설정](https://docs.unity.com/en-us/mps-sdk/tutorials/relay-and-ngo)
