@@ -1,0 +1,11 @@
+{
+  "name": "midnight-road-rule-7",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test prototype/*.test.mjs"
+  },
+  "dependencies": {
+    "ws": "8.23.1"
+  }
+}

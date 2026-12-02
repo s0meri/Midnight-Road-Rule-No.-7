@@ -1,0 +1,9 @@
+.DS_Store
+node_modules/
+Unity/Library/
+Unity/Temp/
+Unity/Logs/
+Unity/Obj/
+Unity/UserSettings/
+Unity/Builds/
+/Builds/
