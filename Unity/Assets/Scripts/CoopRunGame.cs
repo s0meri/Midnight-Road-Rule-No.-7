@@ -31,9 +31,16 @@ namespace DawnPassenger
         private string roomStatus = "이 Mac에서 운전석과 조수석을 연결합니다.";
         private GUISkin skin;
         private Font koreanFont;
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+        private bool checkStandaloneStartup;
+#endif
 
         private void Start()
         {
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+            checkStandaloneStartup = Array.IndexOf(Environment.GetCommandLineArgs(), "-midnightStartupCheck") >= 0;
+            if (checkStandaloneStartup) Application.logMessageReceived += FailStartupCheck;
+#endif
             Application.runInBackground = true;
             Application.targetFrameRate = 60;
             state = rules.State;
@@ -404,7 +411,24 @@ namespace DawnPassenger
             GUI.skin = skin;
             try { DrawRoom(); }
             finally { GUI.skin = previousSkin; }
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if (checkStandaloneStartup && Event.current.type == EventType.Repaint)
+            {
+                Application.logMessageReceived -= FailStartupCheck;
+                checkStandaloneStartup = false;
+                Debug.Log("Midnight standalone startup PASS: world and lobby rendered.");
+                Application.Quit(0);
+            }
+#endif
         }
+
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+        private static void FailStartupCheck(string condition, string stackTrace, LogType type)
+        {
+            if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert)
+                Application.Quit(1);
+        }
+#endif
 
         private void DrawRoom()
         {
@@ -509,6 +533,9 @@ namespace DawnPassenger
 
         private void OnDestroy()
         {
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if (checkStandaloneStartup) Application.logMessageReceived -= FailStartupCheck;
+#endif
             ReleaseCursor();
             if (network != null)
             {

@@ -9,6 +9,7 @@ namespace DawnPassenger
     {
         private readonly Transform road, car;
         private readonly Camera seat;
+        private readonly Material litSurface, emissiveSurface;
         private readonly List<Object> assets = new List<Object>();
         private readonly Light[] headlights = new Light[2];
         private readonly AudioSource knock, engine;
@@ -21,6 +22,8 @@ namespace DawnPassenger
 
         internal CoopRunWorld(Transform owner)
         {
+            litSurface = LoadSurfaceTemplate("MidnightLit");
+            emissiveSurface = LoadSurfaceTemplate("MidnightEmissive");
             road = Group(owner, "Seowon Ring Road", Vector3.zero);
             car = Group(owner, "Shared car", Vector3.zero);
             seat = new GameObject("Local seat camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
@@ -289,17 +292,20 @@ namespace DawnPassenger
             return item;
         }
 
+        private static Material LoadSurfaceTemplate(string name)
+        {
+            var material = Resources.Load<Material>(name);
+            if (material == null || material.shader == null || material.shader.name != "Standard")
+                throw new InvalidOperationException($"Required Standard material '{name}' is missing from the player.");
+            return material;
+        }
+
         private Material Surface(Color tint, float emission = 0f, bool grain = false)
         {
-            var shader = Shader.Find("Standard");
-            if (shader == null) shader = Resources.GetBuiltinResource<Material>("Default-Material.mat").shader;
-            var material = new Material(shader) { color = tint };
+            var material = new Material(emission > 0f ? emissiveSurface : litSurface) { color = tint };
             material.SetFloat("_Glossiness", .20f);
             if (emission > 0f)
-            {
-                material.EnableKeyword("_EMISSION");
                 material.SetColor("_EmissionColor", tint * emission);
-            }
             if (grain)
             {
                 const int size = 64;
