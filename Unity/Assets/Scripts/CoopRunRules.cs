@@ -125,6 +125,12 @@ namespace DawnPassenger
             }
         }
 
+        public void TickSolo(float seconds, bool driver, bool accelerate, bool brake, int steer)
+        {
+            if (driver) Tick(seconds, accelerate, brake, steer);
+            else if (state.Phase == CoopPhase.Booth) Tick(seconds, false, false, 0);
+        }
+
         public void Tick(float seconds, bool accelerate, bool brake, int steer)
         {
             if (!state.PassengerPresent || state.Phase == CoopPhase.Escaped) return;

@@ -52,6 +52,8 @@ Unity Hub에서 Unity Personal을 사용한다면 첫 실행 시 계정에 로�
 
 Editor에서 **Tools → Midnight Road Rule No. 7 → Open First Co-op Run**으로 새 씬을 엽니다. macOS 테스트 빌드는 `Builds/FirstCoopRun/MidnightRoad.app`에 둡니다.
 
+혼자 시험할 때는 앱을 한 번 열어 **혼자 테스트**를 선택하고 게임 화면 아래쪽을 클릭합니다. `Tab`으로 조수석에 옮겨 오른쪽 아래 종이 지도를 보고 `E`로 펼친 뒤, `Tab`으로 운전석에 돌아와 출발합니다. 조수석으로 옮겨 있는 동안 주행은 멈추고, 부스에 정차했다면 두드림 순서가 진행됩니다. 부스 창문과 검문소 통행증도 조수석에서 `E`로 조작합니다.
+
 같은 Mac에서 두 역할을 서로 다른 창으로 시험하려면 앱을 두 개 실행하거나 앱과 Unity Editor Play를 함께 실행합니다.
 
 ```sh

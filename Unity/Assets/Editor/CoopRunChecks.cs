@@ -60,11 +60,40 @@ namespace DawnPassenger
             run.SetPassengerConnected(true);
             Expect(run.State.Distance == 0 && !run.State.HasMap && !run.State.HasPass,
                 "A replacement passenger begins a fresh round without the previous person's items.");
+            VerifySolo();
 #if UNITY_EDITOR
             Debug.Log("First co-op run checks passed.");
 #else
             Console.WriteLine("First co-op run checks passed.");
 #endif
+        }
+
+        private static void VerifySolo()
+        {
+            var run = new CoopRunRules();
+            run.SetPassengerConnected(true);
+            run.PassengerAction(CoopAction.Map);
+            run.TickSolo(.05f, true, true, false, 0);
+            var driving = run.State;
+            Expect(driving.Distance > 0 && driving.Speed > 0, "A solo driver can start after taking the map.");
+            run.TickSolo(.25f, false, true, true, -1);
+            Expect(run.State.Distance == driving.Distance && run.State.Speed == driving.Speed &&
+                run.State.Lateral == driving.Lateral && run.State.PhaseTime == driving.PhaseTime,
+                "Switching to passenger freezes moving car and driving timers, even with keys held.");
+            run.TickSolo(.05f, true, true, false, 0);
+            Expect(run.State.Distance > driving.Distance, "Switching back resumes the drive.");
+
+            DriveUntil(run, s => s.Phase == CoopPhase.TunnelApproach, 1);
+            run.ToggleHeadlights();
+            DriveUntil(run, s => s.Phase == CoopPhase.BoothApproach);
+            BrakeToStop(run, CoopRunRules.BoothStop, CoopPhase.Booth, 0);
+            for (var i = 0; i < 120; i++) run.TickSolo(.05f, false, true, false, 1);
+            Expect(run.State.BoothReady && run.State.Speed == 0 && run.State.Distance == CoopRunRules.BoothStop,
+                "A solo passenger can wait for the booth without moving the car.");
+            Expect(run.PassengerAction(CoopAction.Window), "A solo passenger can take the pass.");
+            BrakeToStop(run, CoopRunRules.CheckpointStop, CoopPhase.CheckpointStopped, 0);
+            Expect(run.PassengerAction(CoopAction.Pass) && run.State.Phase == CoopPhase.Escaped,
+                "One player can complete all stations of the run.");
         }
 
         private static void DriveUntil(CoopRunRules run, Func<CoopRunSnapshot, bool> condition, int steer = 0)

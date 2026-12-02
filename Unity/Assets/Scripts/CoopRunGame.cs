@@ -26,7 +26,7 @@ namespace DawnPassenger
         private ulong passengerId = NoPassenger;
         private float nextSnapshot;
         private float yaw, pitch;
-        private bool mapOpen, readyForPlay, preparingRelay, driver = true;
+        private bool mapOpen, readyForPlay, preparingRelay, soloMode, driver = true;
         private string inviteCode = string.Empty, hostCode = string.Empty;
         private string roomStatus = "이 Mac에서 운전석과 조수석을 연결합니다.";
         private GUISkin skin;
@@ -57,9 +57,28 @@ namespace DawnPassenger
             network.OnClientDisconnectCallback += Disconnected;
         }
 
+        private void StartSolo()
+        {
+            if (network == null || network.IsListening || network.ShutdownInProgress || preparingRelay || soloMode) return;
+            soloMode = true;
+            hostCode = string.Empty;
+            readyForPlay = true;
+            rules.Reset();
+            rules.SetPassengerConnected(true);
+            state = rules.State;
+            SetSeat(true);
+        }
+
+        private void SetSeat(bool asDriver)
+        {
+            driver = asDriver;
+            world.SetSeat(driver);
+            ResetLocalView();
+        }
+
         private void StartRoom(bool asDriver)
         {
-            if (network == null || network.IsListening || preparingRelay) return;
+            if (network == null || network.IsListening || network.ShutdownInProgress || preparingRelay || soloMode) return;
             hostCode = string.Empty;
             transport.SetConnectionData("127.0.0.1", Port);
             BeginRoom(asDriver);
@@ -67,7 +86,7 @@ namespace DawnPassenger
 
         private async void StartRelayRoom(bool asDriver)
         {
-            if (network == null || network.IsListening || preparingRelay) return;
+            if (network == null || network.IsListening || network.ShutdownInProgress || preparingRelay || soloMode) return;
             if (string.IsNullOrEmpty(Application.cloudProjectId))
             {
                 roomStatus = "원격 방을 열려면 Unity 프로젝트에 Cloud 프로젝트를 연결해야 해요.";
@@ -119,10 +138,8 @@ namespace DawnPassenger
 
         private void BeginRoom(bool asDriver)
         {
-            driver = asDriver;
-            world.SetSeat(driver);
+            SetSeat(asDriver);
             ReleaseCursor();
-            ResetLocalView();
             passengerId = NoPassenger;
             rules.SetPassengerConnected(false);
             rules.Reset();
@@ -193,7 +210,15 @@ namespace DawnPassenger
 
         private void LeaveRoom()
         {
-            network.Shutdown();
+            if (soloMode)
+            {
+                soloMode = false;
+                rules.SetPassengerConnected(false);
+                rules.Reset();
+                state = rules.State;
+                SetSeat(true);
+            }
+            else network.Shutdown();
             hostCode = string.Empty;
             readyForPlay = false;
             mapOpen = false;
@@ -205,7 +230,12 @@ namespace DawnPassenger
         {
             if (network == null) return;
             var captured = readyForPlay && ReadLook();
-            if (network.IsHost)
+            if (soloMode)
+            {
+                if (captured) UpdateSolo();
+                state = rules.State;
+            }
+            else if (network.IsHost)
             {
                 if (captured && Input.GetKeyDown(KeyCode.R) && rules.State.Phase == CoopPhase.Escaped)
                     rules.Reset();
@@ -223,6 +253,24 @@ namespace DawnPassenger
 
             world.Show(state, driver, yaw, pitch, Time.deltaTime);
             if (captured && !driver && Input.GetKeyDown(KeyCode.E)) UsePassengerItem();
+        }
+
+        private void UpdateSolo()
+        {
+            if (Input.GetKeyDown(KeyCode.Tab))
+            {
+                SetSeat(!driver);
+                return;
+            }
+            if (Input.GetKeyDown(KeyCode.R) && rules.State.Phase == CoopPhase.Escaped)
+            {
+                rules.Reset();
+                SetSeat(true);
+                return;
+            }
+            if (driver && Input.GetKeyDown(KeyCode.F)) rules.ToggleHeadlights();
+            rules.TickSolo(Time.deltaTime, driver, Input.GetKey(KeyCode.W), Input.GetKey(KeyCode.S), SteerInput());
+            if (driver) rules.ObserveDriver(yaw);
         }
 
         private static int SteerInput() => (Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0);
@@ -260,13 +308,18 @@ namespace DawnPassenger
         {
             if (mapOpen) { mapOpen = false; return; }
             var action = world.LookedAt(state);
-            if (!action.HasValue || !network.IsConnectedClient) return;
+            if (!action.HasValue || (!soloMode && !network.IsConnectedClient)) return;
             if (action.Value == CoopAction.Map)
             {
                 mapOpen = true;
                 if (state.HasMap) return;
             }
-            SendInteraction(action.Value);
+            if (soloMode)
+            {
+                rules.PassengerAction(action.Value);
+                state = rules.State;
+            }
+            else SendInteraction(action.Value);
         }
 
         private void SendInteraction(CoopAction action)
@@ -357,12 +410,13 @@ namespace DawnPassenger
         {
             if (!readyForPlay || Cursor.lockState != CursorLockMode.Locked)
             {
-                GUILayout.BeginArea(new Rect(16, 12, Mathf.Min(Screen.width - 32, 430), network.IsListening ? 167 : 248), GUI.skin.box);
-                GUILayout.Label("심야도로 7번 규칙 · 첫 2인 완주판");
-                if (!network.IsListening)
+                GUILayout.BeginArea(new Rect(16, 12, Mathf.Min(Screen.width - 32, 430), network.IsListening || soloMode ? 167 : 278), GUI.skin.box);
+                GUILayout.Label("심야도로 7번 규칙");
+                if (!network.IsListening && !soloMode)
                 {
                     GUILayout.Label(roomStatus);
-                    GUI.enabled = !preparingRelay;
+                    GUI.enabled = !preparingRelay && !network.ShutdownInProgress;
+                    if (GUILayout.Button("혼자 테스트")) StartSolo();
                     if (GUILayout.Button("운전석 · 로컬 방 열기")) StartRoom(true);
                     if (GUILayout.Button("조수석 · 같은 Mac에서 참가")) StartRoom(false);
                     if (GUILayout.Button("운전석 · 원격 방 열기")) StartRelayRoom(true);
@@ -383,7 +437,7 @@ namespace DawnPassenger
                         if (GUILayout.Button("복사", GUILayout.Width(78))) GUIUtility.systemCopyBuffer = hostCode;
                         GUILayout.EndHorizontal();
                     }
-                    if (GUILayout.Button("방 나가기")) LeaveRoom();
+                    if (GUILayout.Button(soloMode ? "메뉴로 돌아가기" : "방 나가기")) LeaveRoom();
                 }
                 GUILayout.EndArea();
                 return;
@@ -392,6 +446,7 @@ namespace DawnPassenger
             var bottomWidth = Mathf.Min(Screen.width - 30, 460);
             GUILayout.BeginArea(new Rect(15, Screen.height - 126, bottomWidth, 112), GUI.skin.box);
             GUILayout.Label(driver ? $"운전석  ·  {state.Speed * 3.6f:0} km/h  ·  전조등 {(state.LightsOn ? "켜짐" : "꺼짐")}" : "조수석  ·  마우스로 살피고 E로 조작");
+            if (soloMode) GUILayout.Label(driver ? "Tab  조수석으로 이동" : "Tab  운전석으로 복귀  ·  주행 일시 정지");
             var notice = NoticeText(state.Notice);
             GUILayout.Label(notice ?? PhaseHint());
             GUILayout.EndArea();
@@ -416,7 +471,7 @@ namespace DawnPassenger
         {
             switch (state.Phase)
             {
-                case CoopPhase.Station: return driver ? state.HasMap ? "W로 출발하세요. WASD 운전 · 마우스 시야" : "이번에도 두 분이네요. 조수석이 지도를 펼칠 때까지 기다리세요." : "오른쪽 아래 글러브박스에서 지도를 꺼내세요.";
+                case CoopPhase.Station: return driver ? state.HasMap ? "W로 출발하세요. WASD 운전 · 마우스 시야" : soloMode ? "Tab으로 옮겨 지도를 펼친 뒤 출발하세요." : "이번에도 두 분이네요. 조수석이 지도를 펼칠 때까지 기다리세요." : "오른쪽 아래 글러브박스에서 지도를 꺼내세요.";
                 case CoopPhase.Junction: return driver ? "갈림길 표지를 확인하고 조수석과 방향을 맞추세요." : "지도의 기호와 운전자가 읽는 표지를 대조하세요.";
                 case CoopPhase.TunnelApproach: return driver && state.SignalLit ? "[ 비상등 점멸 ]" : "조수석과 터널 통행 규칙을 확인하세요.";
                 case CoopPhase.Tunnel: return "바닥 유도등 끝까지 차선과 속도를 유지하세요.";
@@ -428,7 +483,7 @@ namespace DawnPassenger
                     return "부스에서 기다리세요.";
                 case CoopPhase.Checkpoint: return driver ? "통행증에 맞는 출구 차로의 정차선 앞에서 S로 제동하세요." : "통행증 △  ·  운전자에게 기호를 알려주세요.";
                 case CoopPhase.CheckpointStopped: return driver ? "조수석이 통행증을 제시합니다." : "오른쪽 창구를 바라보고 통행증을 제시하세요.";
-                case CoopPhase.Escaped: return driver ? "탈출  ·  출구 기록: 32가 0197  ·  R 다시 시작" : "탈출  ·  출구 기록: 32가 0197";
+                case CoopPhase.Escaped: return driver || soloMode ? "탈출  ·  출구 기록: 32가 0197  ·  R 다시 시작" : "탈출  ·  출구 기록: 32가 0197";
                 default: return string.Empty;
             }
         }

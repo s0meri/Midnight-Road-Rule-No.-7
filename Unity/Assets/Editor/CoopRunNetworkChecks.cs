@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace DawnPassenger
 {
-    // Runs in two separate Editor processes with separate project copies.
+    // Host and Join use separate project copies. Solo runs in one process.
     [InitializeOnLoad]
     public static class CoopRunNetworkChecks
     {
@@ -25,6 +25,7 @@ namespace DawnPassenger
 
         public static void Host() => Enter(1);
         public static void Join() => Enter(2);
+        public static void Solo() => Enter(3);
 
         private static void Enter(int role)
         {
@@ -49,7 +50,9 @@ namespace DawnPassenger
             if (!EditorApplication.isPlaying) return;
             if (game == null) game = UnityEngine.Object.FindFirstObjectByType<CoopRunGame>();
             if (game == null || Field<object>("network") == null) return;
-            var host = SessionState.GetInt(SessionKey, 0) == 1;
+            var role = SessionState.GetInt(SessionKey, 0);
+            if (role == 3) { CheckSolo(); return; }
+            var host = role == 1;
             if (!started)
             {
                 Invoke("StartRoom", host);
@@ -59,6 +62,65 @@ namespace DawnPassenger
             var state = Field<CoopRunSnapshot>("state");
             if (host) Drive(state);
             else Ride(state);
+        }
+
+        private static void CheckSolo()
+        {
+            try
+            {
+                Invoke("StartSolo");
+                var net = Field<NetworkManager>("network");
+                var rules = Field<CoopRunRules>("rules");
+                var view = UnityEngine.Object.FindFirstObjectByType<Camera>();
+                Expect(Field<bool>("soloMode") && !net.IsListening && view.transform.localPosition.x < 0f,
+                    "Solo opens in the driver seat without starting a network session.");
+                UseSoloPassengerItem(25f, 5f);
+                Expect(rules.State.HasMap && Field<bool>("mapOpen"), "The solo passenger can aim at and open the map.");
+                Invoke("SetSeat", true);
+                Expect(!Field<bool>("mapOpen") && view.transform.localPosition.x < 0f, "Returning to the driver seat closes the map.");
+
+                DriveSoloTo(rules, CoopPhase.Booth);
+                for (var i = 0; i < 102; i++) rules.Tick(.05f, false, false, 0);
+                UseSoloPassengerItem(9f, 63f);
+                Expect(rules.State.HasPass, "The solo passenger can open the window after the second knock.");
+                Invoke("SetSeat", true);
+                DriveSoloTo(rules, CoopPhase.CheckpointStopped);
+                UseSoloPassengerItem(9f, 63f);
+                Expect(rules.State.Phase == CoopPhase.Escaped && !net.IsListening, "Solo can escape by presenting the pass locally.");
+
+                Invoke("LeaveRoom");
+                Expect(!Field<bool>("soloMode") && !rules.State.HasMap && !net.IsListening, "Leaving solo clears its state.");
+                Finish(true, "one Unity instance took the map, opened the window, and presented the pass without a network session");
+            }
+            catch (Exception error) { Finish(false, error.ToString()); }
+        }
+
+        private static void UseSoloPassengerItem(float pitch, float yaw)
+        {
+            Invoke("SetSeat", false);
+            Invoke("Update"); // Let the scene present the latest authoritative state.
+            var view = UnityEngine.Object.FindFirstObjectByType<Camera>();
+            Expect(view != null && view.transform.localPosition.x > 0f, "Switching seats moves the real camera.");
+            view.transform.localRotation = Quaternion.Euler(pitch, yaw, 0f);
+            Invoke("UsePassengerItem");
+        }
+
+        private static void DriveSoloTo(CoopRunRules rules, CoopPhase target)
+        {
+            for (var i = 0; i < 9000 && rules.State.Phase != target; i++)
+            {
+                var current = rules.State;
+                if (current.Phase == CoopPhase.TunnelApproach && current.Distance >= CoopRunRules.TunnelSignal + 10f && current.LightsOn)
+                    rules.ToggleHeadlights();
+                var brake = ShouldBrake(current);
+                rules.Tick(.05f, !brake, brake, current.Phase == CoopPhase.Junction ? 1 : 0);
+            }
+            Expect(rules.State.Phase == target, $"Solo could not reach {target}.");
+        }
+
+        private static void Expect(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
         }
 
         private static void Drive(CoopRunSnapshot observed)
