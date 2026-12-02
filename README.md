@@ -34,3 +34,16 @@ node prototype/share.mjs
 ```sh
 npm test
 ```
+
+## Unity에서 폐터널 입구 플레이
+
+Unity Hub에서 Unity Personal을 사용한다면 첫 실행 시 계정에 로그인해 라이선스를 활성화합니다. 개발 Editor는 **Unity 6.3 LTS 6000.3.29f1**의 Apple Silicon 버전입니다.
+
+1. Hub의 **Projects → Add → Add project from disk**에서 [Unity 프로젝트 폴더](Unity)를 선택합니다.
+2. Editor에서 **Tools → Midnight Road Rule No. 7 → Open Tunnel Entrance**를 선택해 씬을 엽니다.
+3. 상단의 **Play**를 누른 뒤 **Game** 화면을 한 번 클릭합니다. `WASD`로 운전하고 마우스나 트랙패드로 고개를 돌립니다. `V` 정면 복귀, `F` 전조등, `R` 재시작, `Esc` 마우스 잠금 해제입니다.
+4. 오른쪽 길가의 표지판을 보고, 표지를 지난 뒤 정면을 바라봅니다. 두드림을 들으면 오른쪽 창을 한 번 더 확인해 보세요. 터널 입구에서 전조등을 끈 뒤에는 바닥의 유도등을 따라갑니다.
+
+이 장면은 약 20~30초 분량의 로컬 운전석 테스트입니다. **Tools → Midnight Road Rule No. 7 → Verify Tunnel Knock**으로 두드림의 발동 조건을 확인할 수 있습니다. 기존 주행 연습판은 **Open Tunnel Prototype**에서 열 수 있습니다.
+
+역할별 정보, 호스트 권한, 회차 구성과 다음 Unity 작업은 [개발 설계](docs/tunnel-prototype.md)에 정리했습니다.
